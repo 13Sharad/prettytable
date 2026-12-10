@@ -163,3 +163,52 @@ class TestMediaWikiConstructor:
             ValueError, match="Row length mismatch between header and body."
         ):
             from_mediawiki(wiki_text)
+
+
+class TestMediaWikiEscaping:
+    def test_escapes_pipes_in_data_cells(self) -> None:
+        table = PrettyTable()
+        table.field_names = ["header", "note"]
+        table.add_row(["a||b", "fine"])
+        assert table.get_mediawiki_string().strip() == """
+{| class="wikitable"
+|-
+! header !! note
+|-
+| a&#124;&#124;b || fine
+|}
+""".strip()
+
+    def test_escapes_newlines_in_data_cells(self) -> None:
+        table = PrettyTable()
+        table.field_names = ["header", "note"]
+        table.add_row(["ok", "line1\nline2"])
+        assert table.get_mediawiki_string().strip() == """
+{| class="wikitable"
+|-
+! header !! note
+|-
+| ok || line1<br />line2
+|}
+""".strip()
+
+    def test_escapes_header_cell_separator(self) -> None:
+        table = PrettyTable()
+        table.field_names = ["value!!with!!bars"]
+        table.add_row(["x"])
+        assert table.get_mediawiki_string().strip() == """
+{| class="wikitable"
+|-
+! value&#33;&#33;with&#33;&#33;bars
+|-
+| x
+|}
+""".strip()
+
+    def test_escaped_output_round_trips_through_from_mediawiki(self) -> None:
+        table = PrettyTable()
+        table.field_names = ["header", "note"]
+        table.add_row(["a||b", "line1\nline2"])
+        parsed = from_mediawiki(table.get_mediawiki_string())
+        assert parsed.field_names == ["header", "note"]
+        assert parsed._rows == [["a&#124;&#124;b", "line1<br />line2"]]
