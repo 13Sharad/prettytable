@@ -3067,7 +3067,9 @@ class PrettyTable:
                     field for field in self._field_names if field in fields_option
                 ]
             if headers:
-                header_line = " !! ".join(headers)
+                header_line = " !! ".join(
+                    _escape_mediawiki_cell(header, header=True) for header in headers
+                )
                 lines.append(f"! {header_line}")
 
         rows = self._get_rows(options)
@@ -3083,7 +3085,9 @@ class PrettyTable:
                     if field in fields_option
                 ]
             if cells:
-                lines.append("| " + " || ".join(cells))
+                lines.append(
+                    "| " + " || ".join(_escape_mediawiki_cell(cell) for cell in cells)
+                )
 
         lines.append("|}")
         return "\n".join(lines)
@@ -3092,6 +3096,22 @@ class PrettyTable:
 ##############################
 # UNICODE WIDTH FUNCTION     #
 ##############################
+
+
+def _escape_mediawiki_cell(text: str, *, header: bool = False) -> str:
+    """Escape characters that MediaWiki markup treats as table structure.
+
+    A literal ``|`` separates cells, ``!!`` separates header cells and a raw
+    newline ends the current line of the table, so any of them inside a cell
+    changes the shape of the rendered table. The HTML entities and ``<br />``
+    render as the original characters on every MediaWiki installation.
+    """
+    text = text.replace("|", "&#124;")
+    if header:
+        text = text.replace("!", "&#33;")
+    return (
+        text.replace("\r\n", "<br />").replace("\n", "<br />").replace("\r", "<br />")
+    )
 
 
 @lru_cache
